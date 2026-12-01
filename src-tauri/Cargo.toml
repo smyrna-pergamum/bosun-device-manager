@@ -1,0 +1,45 @@
+[package]
+name = "bosun-device-manager"
+version = "0.1.0"
+description = "Bosun Device Manager - devices and drivers for Windows, Linux and macOS"
+authors = ["smyrna-pergamum"]
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/smyrna-pergamum/bosun-device-manager"
+rust-version = "1.77"
+
+[lib]
+name = "bosun_lib"
+path = "src/lib.rs"
+
+[[bin]]
+name = "bosun-device-manager"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+plist = "1"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_Devices_DeviceAndDriverInstallation",
+  "Win32_Devices_Properties",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

@@ -1,0 +1,139 @@
+name: Build (Windows / Linux / macOS)
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: build-${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-x64
+            os: windows-latest
+            bundles: nsis,msi
+          - name: linux-x64
+            os: ubuntu-22.04
+            bundles: deb,rpm
+          - name: macos-arm64
+            os: macos-latest
+            bundles: app,dmg
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install Linux system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf rpm
+
+      - name: Install JS dependencies
+        run: npm ci
+
+      - name: Frontend build
+        run: npm run build
+
+      # Lint and test on every OS, so each platform backend is compiled and its
+      # fixture parsers (sysfs, ioreg) plus the live snapshot test run natively.
+      - name: Clippy
+        working-directory: src-tauri
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Rust tests
+        working-directory: src-tauri
+        run: cargo test -- --nocapture
+
+      - name: Build bundles
+        run: npx tauri build --bundles ${{ matrix.bundles }}
+
+      - name: Collect artifacts (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $v = (Get-Content package.json | ConvertFrom-Json).version
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item "src-tauri/target/release/Bosun-Device-Manager.exe" "out/Bosun-Device-Manager_${v}_x64-portable.exe"
+          Copy-Item "src-tauri/target/release/bundle/msi/*.msi" out/
+          Copy-Item "src-tauri/target/release/bundle/nsis/*.exe" out/
+          Get-ChildItem out | Format-Table Name, Length
+
+      - name: Collect artifacts (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p out
+          cp src-tauri/target/release/bundle/deb/*.deb out/
+          cp src-tauri/target/release/bundle/rpm/*.rpm out/
+          ls -l out
+
+      - name: Collect artifacts (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          v=$(node -p "require('./package.json').version")
+          mkdir -p out
+          cp src-tauri/target/release/bundle/dmg/*.dmg out/
+          (cd src-tauri/target/release/bundle/macos && zip -qry "$GITHUB_WORKSPACE/out/Bosun-Device-Manager_${v}_aarch64.app.zip" *.app)
+          ls -l out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bosun-Device-Manager-${{ matrix.name }}
+          path: out/*
+          if-no-files-found: error
+
+  # One job publishes the release after every platform built, so the three
+  # matrix jobs never race to create the same release.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist-release
+          merge-multiple: true
+
+      - name: Checksums
+        run: |
+          cd dist-release
+          sha256sum * > SHA256SUMS.txt
+          ls -l
+
+      - name: Release notes
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          sed "s/{{VERSION}}/${TAG#v}/g; s/{{TAG}}/${TAG}/g" .github/release-notes.md > notes.md
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Bosun Device Manager ${{ github.ref_name }}
+          body_path: notes.md
+          draft: false
+          prerelease: false
+          make_latest: true
+          files: dist-release/*

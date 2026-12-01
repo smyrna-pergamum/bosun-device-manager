@@ -1,0 +1,45 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Bosun Device Manager",
+  "mainBinaryName": "Bosun-Device-Manager",
+  "version": "0.1.0",
+  "identifier": "io.github.smyrna-pergamum.bosun-device-manager",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:5187",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [{
+      "label": "main",
+      "title": "Bosun · Device Manager",
+      "width": 1440,
+      "height": 920,
+      "minWidth": 760,
+      "minHeight": 540,
+      "center": true,
+      "resizable": true
+    }],
+    "security": {
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ipc: http://ipc.localhost; script-src 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "msi", "deb", "rpm", "dmg", "app"],
+    "publisher": "smyrna-pergamum",
+    "category": "Utility",
+    "shortDescription": "Devices and drivers for Windows, Linux and macOS",
+    "longDescription": "Bosun Device Manager shows every device in the computer as a native tree (by type or by connection: ACPI, PCI, USB), with properties, driver details, hardware IDs, problem codes and hidden devices. On Windows it can enable, disable and rescan devices through confirmed, audited administrator actions.",
+    "copyright": "© 2026 smyrna-pergamum — MIT License",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico", "icons/icon.icns"],
+    "windows": {
+      "webviewInstallMode": { "type": "embedBootstrapper" },
+      "nsis": { "displayLanguageSelector": false, "installMode": "both", "languages": ["English", "Turkish", "German"] },
+      "wix": { "language": ["en-US"] }
+    },
+    "macOS": { "minimumSystemVersion": "11.0" },
+    "linux": { "deb": { "depends": ["libwebkit2gtk-4.1-0", "libgtk-3-0"] } }
+  }
+}

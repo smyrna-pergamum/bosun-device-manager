@@ -1,0 +1,23 @@
+{
+  "name": "bosun-device-manager",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Bosun Device Manager - devices and drivers for Windows, Linux and macOS",
+  "type": "module",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/smyrna-pergamum/bosun-device-manager.git" },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "icons": "tauri icon design/icon-1024.png"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.1.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.1.0",
+    "vite": "^6.0.0"
+  }
+}
